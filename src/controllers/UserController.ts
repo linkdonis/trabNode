@@ -1,6 +1,7 @@
 import { Request, Response } from "express"
 import { AppDataSource } from "../database/data-source"
 import { User } from "../entities/User"
+import { AppError } from "../errors/AppError"
 import {
   createUserSchema,
   updateUserSchema
@@ -16,35 +17,37 @@ export class UserController {
     res: Response
   ) {
 
-    try {
+    const data =
+      createUserSchema.parse(req.body)
 
-      const data =
-        createUserSchema.parse(req.body)
-
-      const emailExists =
-        await repository.findOne({
-          where: { email: data.email }
-        })
-
-      if (emailExists) {
-        return res.status(400).json({
-          message: "E-mail já cadastrado"
-        })
-      }
-
-      const user =
-        repository.create(data)
-
-      await repository.save(user)
-
-      return res.status(201).json(user)
-
-    } catch (error: any) {
-
-      return res.status(400).json({
-        error: error.message
+    const emailExists =
+      await repository.findOne({
+        where: { email: data.email }
       })
+
+    if (emailExists) {
+      throw new AppError(
+        "E-mail já cadastrado",
+        409
+      )
     }
+
+    const user =
+      repository.create(data)
+
+    await repository.save(user)
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        id: user.id,
+        nome: user.nome,
+        email: user.email,
+        idade: user.idade,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+      }
+    })
   }
 
   static async findAll(
@@ -64,7 +67,10 @@ export class UserController {
       updatedAt: user.updatedAt
     }))
 
-    return res.json(result)
+    return res.json({
+      success: true,
+      data: result
+    })
   }
 
   static async findById(
@@ -81,12 +87,23 @@ export class UserController {
       })
 
     if (!user) {
-      return res.status(404).json({
-        message: "Usuário não encontrado"
-      })
+      throw new AppError(
+        "Usuário não encontrado",
+        404
+      )
     }
 
-    return res.json(user)
+    return res.json({
+      success: true,
+      data: {
+        id: user.id,
+        nome: user.nome,
+        email: user.email,
+        idade: user.idade,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+      }
+    })
   }
 
   static async update(
@@ -94,54 +111,57 @@ export class UserController {
     res: Response
   ) {
 
-    try {
+    const id =
+      Number(req.params.id)
 
-      const id =
-        Number(req.params.id)
-
-      const user =
-        await repository.findOne({
-          where: { id }
-        })
-
-      if (!user) {
-        return res.status(404).json({
-          message: "Usuário não encontrado"
-        })
-      }
-
-      const data =
-        updateUserSchema.parse(req.body)
-
-      if (data.email) {
-
-        const emailExists =
-          await repository.findOne({
-            where: { email: data.email }
-          })
-
-        if (
-          emailExists &&
-          emailExists.id !== user.id
-        ) {
-          return res.status(400).json({
-            message: "E-mail já cadastrado"
-          })
-        }
-      }
-
-      repository.merge(user, data)
-
-      await repository.save(user)
-
-      return res.json(user)
-
-    } catch (error: any) {
-
-      return res.status(400).json({
-        error: error.message
+    const user =
+      await repository.findOne({
+        where: { id }
       })
+
+    if (!user) {
+      throw new AppError(
+        "Usuário não encontrado",
+        404
+      )
     }
+
+    const data =
+      updateUserSchema.parse(req.body)
+
+    if (data.email) {
+
+      const emailExists =
+        await repository.findOne({
+          where: { email: data.email }
+        })
+
+      if (
+        emailExists &&
+        emailExists.id !== user.id
+      ) {
+        throw new AppError(
+          "E-mail já cadastrado",
+          409
+        )
+      }
+    }
+
+    repository.merge(user, data)
+
+    await repository.save(user)
+
+    return res.json({
+      success: true,
+      data: {
+        id: user.id,
+        nome: user.nome,
+        email: user.email,
+        idade: user.idade,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+      }
+    })
   }
 
   static async delete(
@@ -158,14 +178,16 @@ export class UserController {
       })
 
     if (!user) {
-      return res.status(404).json({
-        message: "Usuário não encontrado"
-      })
+      throw new AppError(
+        "Usuário não encontrado",
+        404
+      )
     }
 
     await repository.remove(user)
 
-    return res.json({
+    return res.status(200).json({
+      success: true,
       message: "Usuário removido com sucesso"
     })
   }
