@@ -1,10 +1,14 @@
 export class AppError extends Error {
 
-  constructor(
-    public message: string,
-    public statusCode: number
-  ){
-    super(message)
-  }
+  public readonly statusCode: number
 
+  constructor(
+    message: string,
+    statusCode = 400
+  ) {
+    super(message)
+
+    this.message = message
+    this.statusCode = statusCode
+  }
 }
