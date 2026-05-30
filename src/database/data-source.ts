@@ -7,5 +7,6 @@ export const AppDataSource = new DataSource({
   database: "database.sqlite",
   synchronize: false,
   logging: false,
-  entities: [User]
+  entities: [User],
+  migrations: ["src/migrations/*.ts"]
 })
